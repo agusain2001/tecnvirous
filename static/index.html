@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Tecnvirons Gemini Backend</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; max-width: 800px; margin: 0 auto; padding: 20px; background-color: #f4f4f9; }
+        h1 { color: #333; text-align: center; }
+        #chat-container { background: white; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); padding: 20px; }
+        #chat { height: 400px; overflow-y: scroll; border-bottom: 1px solid #eee; margin-bottom: 20px; padding-right: 10px; }
+        .message { margin: 10px 0; padding: 10px; border-radius: 8px; max-width: 80%; line-height: 1.4; }
+        .user { background-color: #e3f2fd; color: #0d47a1; margin-left: auto; text-align: right; }
+        .model { background-color: #f1f8e9; color: #33691e; margin-right: auto; }
+        .info { background-color: #fff3e0; color: #e65100; font-size: 0.85em; font-style: italic; margin: 5px auto; width: 90%; text-align: center; border: 1px dashed #ffb74d; }
+        .input-group { display: flex; gap: 10px; }
+        input { flex: 1; padding: 10px; border: 1px solid #ddd; border-radius: 4px; font-size: 16px; }
+        button { padding: 10px 20px; background-color: #2196f3; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 16px; }
+        button:hover { background-color: #1976d2; }
+    </style>
+</head>
+<body>
+    <h1>Tecnvirons AI (Gemini Powered)</h1>
+    <div id="chat-container">
+        <div id="chat"></div>
+        <div class="input-group">
+            <input type="text" id="messageInput" autocomplete="off" placeholder="Ask about 'Laptop' inventory..." onkeypress="handleKeyPress(event)" />
+            <button onclick="sendMessage()">Send</button>
+        </div>
+    </div>
+
+    <script>
+        var ws = new WebSocket("ws://localhost:8000/ws/session/test-client");
+        var chatDiv = document.getElementById('chat');
+        var currentResponseSpan = null;
+
+        ws.onmessage = function(event) {
+            var data = JSON.parse(event.data);
+            
+            if (data.type === 'token') {
+                // Streaming text logic
+                if (!currentResponseSpan) {
+                    var msgDiv = document.createElement('div');
+                    msgDiv.className = 'message model';
+                    msgDiv.innerHTML = "<strong>Gemini: </strong><span></span>";
+                    chatDiv.appendChild(msgDiv);
+                    currentResponseSpan = msgDiv.querySelector('span');
+                }
+                currentResponseSpan.textContent += data.content;
+                chatDiv.scrollTop = chatDiv.scrollHeight;
+            } else if (data.type === 'info') {
+                // Tool usage / Info logs
+                var infoDiv = document.createElement('div');
+                infoDiv.className = 'message info';
+                infoDiv.textContent = "⚡ " + data.content;
+                chatDiv.appendChild(infoDiv);
+                chatDiv.scrollTop = chatDiv.scrollHeight;
+            }
+        };
+
+        function sendMessage() {
+            var input = document.getElementById("messageInput");
+            var text = input.value;
+            if(text) {
+                // Display User Message
+                var msgDiv = document.createElement('div');
+                msgDiv.className = 'message user';
+                msgDiv.textContent = text;
+                chatDiv.appendChild(msgDiv);
+                chatDiv.scrollTop = chatDiv.scrollHeight;
+                
+                // Send to Server
+                ws.send(text);
+                input.value = '';
+                
+                // Reset current response span for new AI reply
+                currentResponseSpan = null;
+            }
+        }
+
+        function handleKeyPress(e) {
+            if (e.key === 'Enter') {
+                sendMessage();
+            }
+        }
+    </script>
+</body>
+</html>
